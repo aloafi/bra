@@ -184,7 +184,7 @@ export function Questions({ room, players, me, token, toast }) {
   const center = (
     <>
       <span style={{ fontSize: 12, fontWeight: 800, background: 'rgba(0,0,0,.18)', borderRadius: 12, padding: '2px 8px', maxWidth: '100%', lineHeight: 1.5 }}>{room.category_emoji} {card_cat(room)}</span>
-      {secs > 0 && target ? <TurnTimer key={t.started_at} seconds={secs} startedAt={t.started_at} /> : <b style={{ fontSize: 30 }}>{Math.max(1, Math.min(n, max))}<small style={{ fontSize: 14 }}> / {max}</small></b>}
+      {secs > 0 && target ? <TurnTimer key={t.started_at} seconds={secs} startedAt={t.started_at} /> : <b style={{ fontSize: 30 }}>{Math.max(1, Math.min(n, max))}<small style={{ fontSize: 14 }}> من {max}</small></b>}
       <small>{lapDone ? 'خلصت اللفّة 🗳️' : 'سؤال'}</small>
     </>
   )
@@ -249,7 +249,7 @@ export function Voting({ room, players, me, token, toast, patchMe }) {
   const center = (
     <>
       <motion.div animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ fontSize: 34 }}>🗳️</motion.div>
-      <b>{voted} / {active.length}</b>
+      <b>{voted} من {active.length}</b>
       <small>صوّتوا</small>
     </>
   )

@@ -6,6 +6,8 @@ import { sb, api, onMutation } from './api'
 // 2) بعد أي إجراء منك نحدّث فوراً بدون انتظار
 // 3) بث مباشر بين الأجهزة (للتفاعلات وتنبيه التحديث)
 // 4) استطلاع احتياطي فقط لو انقطع الاتصال
+const byJoin = (a, b) => (a.joined_at === b.joined_at ? (a.id < b.id ? -1 : 1) : a.joined_at < b.joined_at ? -1 : 1)
+
 export function useRoom(session, onGone) {
   const [room, setRoom] = useState(null)
   const [players, setPlayers] = useState([])
@@ -29,7 +31,7 @@ export function useRoom(session, onGone) {
     try {
       const [r, p] = await Promise.all([
         sb.from('bra_rooms').select('*').eq('id', roomId).maybeSingle(),
-        sb.from('bra_players').select('*').eq('room_id', roomId).order('joined_at'),
+        sb.from('bra_players').select('*').eq('room_id', roomId).order('joined_at').order('id'),
       ])
       if (r.error || p.error) { setOnline(false); return }
       setOnline(true)
@@ -61,7 +63,7 @@ export function useRoom(session, onGone) {
       setPlayers((list) => {
         const i = list.findIndex((x) => x.id === pl.id)
         const next = i === -1 ? [...list, pl] : list.map((x) => (x.id === pl.id ? { ...x, ...pl } : x))
-        return next.sort((a, b) => (a.joined_at < b.joined_at ? -1 : 1))
+        return next.sort(byJoin)
       })
     }
 
