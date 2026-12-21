@@ -50,6 +50,7 @@ export function useRoom(session, onGone) {
   useEffect(() => {
     if (!round) return
     let alive = true
+    setCard(null)
     api.card(token).then((c) => alive && setCard(c)).catch(() => {})
     return () => { alive = false }
   }, [round, token])

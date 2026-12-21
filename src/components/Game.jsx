@@ -16,10 +16,12 @@ const STAGE_LABEL = {
 }
 
 export default function Game({ session, onExit, toast }) {
-  const { room, players, card, online, reactions, react, patchMe } = useRoom(session, (msg) => { toast(msg); onExit() })
+  const { room, players, card: rawCard, online, reactions, react, patchMe } = useRoom(session, (msg) => { toast(msg); onExit() })
   const [sheet, setSheet] = useState(null)
   const [sound, setSound] = useState(sfxEnabled())
   const me = players.find((p) => p.id === session.player_id)
+  // لا نعرض بطاقة جولة قديمة أبداً
+  const card = rawCard && room && rawCard.round === room.round ? rawCard : null
   const [splash, setSplash] = useState(null)
   const prevStatus = useRef(null)
   const status = room?.status
