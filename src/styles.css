@@ -290,7 +290,7 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 }
 
 /* ===== طاولة اللعب ===== */
-.table-wrap { position: relative; width: 100%; aspect-ratio: 1; max-width: 440px; margin: 6px auto 22px; }
+.table-wrap { position: relative; width: min(100%, 52svh, 440px); aspect-ratio: 1; margin: 4px auto 18px; }
 .table-felt {
   position: absolute; inset: 17%; border-radius: 50%;
   background: radial-gradient(circle at 50% 38%, #8FDDB8, #3CC48C 70%);
@@ -302,9 +302,10 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 .table-center > * { pointer-events: auto; }
 .table-center b { font-size: 17px; font-weight: 900; line-height: 1.35; }
 .table-center small { font-size: 12.5px; font-weight: 700; opacity: .95; }
+.seat-pos { position: absolute; transform: translate(-50%, -50%); width: calc(var(--sz) + 36px); display: flex; justify-content: center; }
 .seat {
-  position: absolute; transform: translate(-50%, -50%); z-index: 4; background: none; border: 0; padding: 0; cursor: default;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; width: calc(var(--sz) + 34px);
+  position: relative; background: none; border: 0; padding: 0; cursor: default; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
 }
 .seat.can { cursor: pointer; }
 .seat:disabled { color: inherit; }
@@ -321,7 +322,7 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 .seat.dim { opacity: .4; }
 @keyframes wiggle { 0%, 88%, 100% { transform: rotate(0) } 92% { transform: rotate(-6deg) } 96% { transform: rotate(6deg) } }
 .seat-name { font-size: 12.5px; font-weight: 800; background: var(--paper); border: 2px solid var(--line); border-radius: 999px; padding: 0 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
-.seat-tag { position: absolute; top: -12px; font-size: 10.5px; font-weight: 900; color: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 0 7px; line-height: 1.6; }
+.seat-tag { position: absolute; top: -14px; white-space: nowrap; font-size: 10.5px; font-weight: 900; color: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 0 7px; line-height: 1.6; }
 .seat-tag.a { background: var(--purple); }
 .seat-tag.t { background: var(--pink); }
 .seat-mark { position: absolute; top: -6px; inset-inline-end: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--green); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 900; }
@@ -364,3 +365,21 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 
 .flow { stroke-dasharray: 3.2 2.4; animation: flow 0.9s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -5.6; } }
+
+.seat-tag.s { background: var(--orange); color: var(--ink); }
+.seat.me .seat-name { background: var(--ink); color: #fff; }
+.table-felt { animation: breathe 6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.012) } }
+
+/* ===== شاشة انتقال المراحل ===== */
+.splash { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: auto; }
+.splash-bg { position: absolute; inset: 0; }
+.splash-inner { position: relative; text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; }
+.splash-emoji { font-size: 96px; filter: drop-shadow(0 6px 0 rgba(43,37,64,.25)); }
+.splash-title { font-size: clamp(40px, 12vw, 60px); font-weight: 900; line-height: 1.1; text-shadow: 0 4px 0 rgba(43,37,64,.28); display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.splash-sub { font-size: 19px; font-weight: 700; opacity: .95; }
+.splash-ring { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; border: 14px solid rgba(255,255,255,.18); }
+
+/* بطاقة اللاعب في اللوبي */
+.lobby-me { display: flex; align-items: center; gap: 14px; }
+.lobby-me .big { font-size: 22px; font-weight: 900; }

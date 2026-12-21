@@ -66,7 +66,11 @@ export function Reveal({ room, players, me, card, token, toast, patchMe }) {
       <div className="center">
         <span className="pill soft">الجولة {room.round}</span>
       </div>
-      {card ? <WordCard card={card} onFlip={() => setSeen(true)} /> : <Waiting text="نجهّز بطاقتك…" />}
+      {card ? (
+        <motion.div initial={{ y: -260, rotate: -25, scale: 0.5, opacity: 0 }} animate={{ y: 0, rotate: 0, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 1.1 }}>
+          <WordCard card={card} onFlip={() => setSeen(true)} />
+        </motion.div>
+      ) : <Waiting text="نجهّز بطاقتك…" />}
       {me.in_round && (
         me.ready
           ? <p className="center soft-text" style={{ fontWeight: 700 }}>{readyN >= active.length ? '✅ الكل جاهز! ' + (me.is_host ? 'ابدأ الأسئلة 🎤' : 'بانتظار المقدّم…') : `✅ جاهز — بانتظار الباقين (${readyN}/${active.length})`}</p>
@@ -141,10 +145,13 @@ export function Questions({ room, players, me, token, toast }) {
     const k = `${t.n}-${t.asker}-${t.target}`
     if (k === lastTurn.current) return
     lastTurn.current = k
-    if (isAsker && target) setAlert({ title: 'دورك تسأل!', sub: `اسأل ${target.name} سؤال ذكي 🧠`, emoji: '🎤', color: '#7C5CFF' })
-    else if (isAsker && !target && mode === 'chain') setAlert({ title: 'دورك!', sub: 'اختر مين تسأل من الطاولة 👆', emoji: '👆', color: '#7C5CFF' })
-    else if (isTarget) setAlert({ title: 'انسألت!', sub: `${asker?.name} بيسألك… جاوب بحذر 😬`, emoji: '😬', color: '#FF7AA8' })
-    else sfx.turn()
+    let a = null
+    if (isAsker && target) a = { title: 'دورك تسأل!', sub: `اسأل ${target.name} سؤال ذكي 🧠`, emoji: '🎤', color: '#7C5CFF' }
+    else if (isAsker && !target && mode === 'chain') a = { title: 'دورك!', sub: 'اختر مين تسأل من الطاولة 👆', emoji: '👆', color: '#7C5CFF' }
+    else if (isTarget) a = { title: 'انسألت!', sub: `${asker?.name} بيسألك… جاوب بحذر 😬`, emoji: '😬', color: '#FF7AA8' }
+    if (!a) { if ((t.n || 0) > 1) sfx.turn(); return }
+    const tm = setTimeout(() => setAlert(a), (t.n || 0) <= 1 ? 1600 : 0)
+    return () => clearTimeout(tm)
   }, [t.n, t.asker, t.target]) // eslint-disable-line
 
   const call = async (fn) => { if (busy) return; setBusy(true); try { await fn() } catch (e) { toast(errText(e)) } finally { setBusy(false) } }
@@ -248,8 +255,8 @@ export function Voting({ room, players, me, token, toast, patchMe }) {
 
   const center = (
     <>
-      <motion.div animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ fontSize: 34 }}>🗳️</motion.div>
-      <b>{voted} من {active.length}</b>
+      <motion.div key={voted} initial={{ scale: 1.5, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }} style={{ fontSize: 40 }}>🗳️</motion.div>
+      <b style={{ fontSize: 22 }}>{voted} من {active.length}</b>
       <small>صوّتوا</small>
     </>
   )

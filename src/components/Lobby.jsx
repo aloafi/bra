@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import QRCode from 'qrcode'
 import { api, errText } from '../lib/api'
 import { sfx } from '../lib/sfx'
-import { Avatar, Stepper, Toggle, itemV, listV, spring, Mascot } from './Fun'
+import { Avatar, Stepper, Toggle, itemV, listV, spring, Mascot, Sheet } from './Fun'
+import { GameTable } from './Table'
 import { MODES } from './Rules'
 import cats from '../categories.json'
 
@@ -74,6 +75,7 @@ export default function Lobby({ room, players, me, token, toast }) {
   const [words, setWords] = useState((s.custom_words || []).join('، '))
   const [busy, setBusy] = useState(false)
   const [showCats, setShowCats] = useState(false)
+  const [manage, setManage] = useState(null)
   const debounce = useRef(null)
 
   useEffect(() => { setLocal(room.settings || {}) }, [room.settings])
@@ -111,15 +113,46 @@ export default function Lobby({ room, players, me, token, toast }) {
   const modeObj = MODES.find((m) => m.id === local.mode) || MODES[0]
   const catLabel = selected.length === 0 ? 'كل الفئات 🌈' : `${selected.length} فئة مختارة`
 
+  const tableCenter = (
+    <>
+      <motion.b key={playing} initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }} style={{ fontSize: 40, lineHeight: 1 }}>{playing}</motion.b>
+      <small>{playing < 3 ? `بانتظار ${3 - playing} على الأقل 👀` : 'لاعبين جاهزين 🎉'}</small>
+    </>
+  )
+
   return (
     <>
-      <ShareBox code={room.code} toast={toast} />
+      {isHost ? <ShareBox code={room.code} toast={toast} /> : (
+        <motion.div className="status-hero mine" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+          <Avatar p={me} />
+          <div style={{ flex: 1 }}><b>أهلاً {me.name}! 👋</b><span>أنت داخل الجلسة — انتظر المقدّم يبدأ</span></div>
+        </motion.div>
+      )}
 
-      <div className="card">
-        <div className="card-title">👥 اللاعبين <small>{playing} يلعب{players.length - playing ? ` • ${players.length - playing} يدير` : ''}</small></div>
-        <PlayerGrid players={players} me={me} isHost={isHost} onKick={kick} onMakeHost={makeHost} />
-        {playing < 3 && <p className="hint center mt12">بانتظار {3 - playing} لاعب على الأقل… 👀</p>}
+      <div className="card" style={{ paddingBottom: 8 }}>
+        <div className="card-title">🪑 الطاولة <small>{isHost ? 'اضغط على لاعب لإدارته' : `${players.length} في الجلسة`}</small></div>
+        <GameTable
+          players={players}
+          me={me}
+          center={tableCenter}
+          dimIds={players.filter((p) => !p.plays).map((p) => p.id)}
+          selectable={isHost ? (p) => p.id !== me.id : null}
+          onSelect={(id) => setManage(players.find((p) => p.id === id))}
+          marks={Object.fromEntries(players.filter((p) => p.is_host).map((p) => [p.id, '👑']))}
+        />
       </div>
+
+      <Sheet open={!!manage} onClose={() => setManage(null)}>
+        {manage && (
+          <div className="stack center">
+            <Avatar p={manage} size="lg" />
+            <h3 style={{ margin: 0 }}>{manage.name}</h3>
+            <button className="btn soft block" onClick={() => { makeHost(manage); setManage(null) }}>👑 اجعله المقدّم</button>
+            <button className="btn red block" onClick={() => { kick(manage); setManage(null) }}>🚪 إخراج من الجلسة</button>
+            <button className="btn soft block" onClick={() => setManage(null)}>إلغاء</button>
+          </div>
+        )}
+      </Sheet>
 
       {isHost ? (
         <>
@@ -205,6 +238,7 @@ export default function Lobby({ room, players, me, token, toast }) {
         <div className="card center stack">
           <Mascot size={90} mood="sly" color="#3CC48C" />
           <p style={{ fontWeight: 800, fontSize: 18 }}>بانتظار المقدّم يبدأ الجولة…</p>
+          <div className="waiting"><i /><i /><i /></div>
           <div className="btn-row" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
             <span className="pill soft" style={{ flex: 'none' }}>{modeObj.e} {modeObj.name}</span>
             <span className="pill soft" style={{ flex: 'none' }}>🗂️ {catLabel}</span>

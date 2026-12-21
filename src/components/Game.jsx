@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { api } from '../lib/api'
 import { useRoom } from '../lib/useRoom'
@@ -8,6 +8,7 @@ import Lobby, { ShareBox } from './Lobby'
 import Rules from './Rules'
 import { Reveal, Questions, Voting, Tie, Guess, Results, WordCard, Scoreboard } from './Stages'
 import { PlayerDock, ReactionsLayer } from './Table'
+import PhaseSplash from './Splash'
 
 const STAGE_LABEL = {
   lobby: 'اللوبي', reveal: 'البطاقات', questions: 'الأسئلة', voting: 'التصويت', tie: 'تعادل', guess: 'التخمين', results: 'النتيجة',
@@ -18,6 +19,14 @@ export default function Game({ session, onExit, toast }) {
   const [sheet, setSheet] = useState(null)
   const [sound, setSound] = useState(sfxEnabled())
   const me = players.find((p) => p.id === session.player_id)
+  const [splash, setSplash] = useState(null)
+  const prevStatus = useRef(null)
+  const status = room?.status
+  useEffect(() => {
+    if (!status) return
+    if (prevStatus.current && prevStatus.current !== status) setSplash(status)
+    prevStatus.current = status
+  }, [status])
 
   if (!room || !me) {
     return (
@@ -63,6 +72,7 @@ export default function Game({ session, onExit, toast }) {
 
       <div className="has-dock" />
       <ReactionsLayer items={reactions} />
+      <PhaseSplash phase={splash} onDone={() => setSplash(null)} />
       {room.status !== 'reveal' && <PlayerDock card={card} me={me} showWord={showWord} onReact={(e) => react(e, me)} />}
 
       <Sheet open={sheet === 'share'} onClose={() => setSheet(null)}>

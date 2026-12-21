@@ -15,7 +15,7 @@ function seat(i, n, meIndex) {
 export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [] }) {
   const n = players.length
   const meIndex = Math.max(0, players.findIndex((p) => p.id === me.id))
-  const size = n <= 6 ? 64 : n <= 10 ? 54 : n <= 16 ? 44 : 36
+  const size = n <= 4 ? 74 : n <= 6 ? 64 : n <= 10 ? 54 : n <= 16 ? 44 : 36
   const pos = Object.fromEntries(players.map((p, i) => [p.id, seat(i, n, meIndex)]))
   const a = asker && pos[asker]
   const t = target && pos[target]
@@ -68,27 +68,32 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
         const sel = selected === p.id
         const can = selectable && selectable(p)
         return (
-          <motion.button
-            type="button"
-            key={p.id}
-            className={'seat' + (isA ? ' asker' : '') + (isT ? ' target' : '') + (sel ? ' sel' : '') + (can ? ' can' : '') + (dimIds.includes(p.id) ? ' dim' : '')}
-            style={{ left: s.x + '%', top: s.y + '%', '--sz': size + 'px' }}
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: isA || isT ? 1.14 : sel ? 1.1 : 1, opacity: 1 }}
-            transition={spring}
-            whileTap={can ? { scale: 0.9 } : undefined}
-            onClick={() => { if (can) { onSelect?.(p.id); sfx.tap(); buzz(12) } }}
-            disabled={!can}
-          >
-            <span className="seat-av" style={{ background: tint(p.avatar) }}>
-              {p.avatar}
-              {(isA || isT) && <motion.span className="seat-pulse" animate={{ scale: [1, 1.35], opacity: [0.6, 0] }} transition={{ duration: 1.4, repeat: Infinity }} />}
-            </span>
-            <span className="seat-name">{isMe ? 'أنت' : p.name}</span>
-            {isA && <span className="seat-tag a">يسأل</span>}
-            {isT && <span className="seat-tag t">يجاوب</span>}
-            {marks[p.id] && <span className="seat-mark">{marks[p.id]}</span>}
-          </motion.button>
+          <div key={p.id} className="seat-pos" style={{ left: s.x + '%', top: s.y + '%', '--sz': size + 'px', zIndex: isA || isT || sel ? 6 : 4 }}>
+            <motion.button
+              type="button"
+              layout
+              className={'seat' + (isA ? ' asker' : '') + (isT ? ' target' : '') + (sel ? ' sel' : '') + (can ? ' can' : '') + (dimIds.includes(p.id) ? ' dim' : '') + (isMe ? ' me' : '')}
+              initial={{ scale: 0, opacity: 0, y: 20 }}
+              animate={{ scale: isA || isT ? 1.12 : sel ? 1.12 : 1, opacity: 1, y: 0 }}
+              transition={spring}
+              whileHover={can ? { y: -4 } : undefined}
+              whileTap={can ? { scale: 0.9 } : undefined}
+              onClick={() => { if (can) { onSelect?.(p.id); sfx.tap(); buzz(12) } }}
+              disabled={!can}
+            >
+              <span className="seat-av" style={{ background: tint(p.avatar) }}>
+                <motion.span animate={isA || isT ? { rotate: [0, -8, 8, 0] } : { rotate: 0 }} transition={{ duration: 1.2, repeat: isA || isT ? Infinity : 0, repeatDelay: 0.6 }} style={{ display: 'inline-block' }}>{p.avatar}</motion.span>
+                {(isA || isT || sel) && <motion.span className="seat-pulse" animate={{ scale: [1, 1.3], opacity: [0.7, 0] }} transition={{ duration: 1.3, repeat: Infinity }} />}
+              </span>
+              <span className="seat-name">{isMe ? 'أنت' : p.name}</span>
+              <AnimatePresence>
+                {isA && <motion.span key="a" className="seat-tag a" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>🎤 يسأل</motion.span>}
+                {isT && <motion.span key="t" className="seat-tag t" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>💬 يجاوب</motion.span>}
+                {sel && <motion.span key="s" className="seat-tag s" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>🎯</motion.span>}
+              </AnimatePresence>
+              {marks[p.id] && <motion.span className="seat-mark" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}>{marks[p.id]}</motion.span>}
+            </motion.button>
+          </div>
         )
       })}
     </div>
