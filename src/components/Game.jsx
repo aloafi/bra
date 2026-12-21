@@ -9,6 +9,7 @@ import Rules from './Rules'
 import { Reveal, Questions, Voting, Tie, Guess, Results, WordCard, Scoreboard } from './Stages'
 import { PlayerDock, ReactionsLayer } from './Table'
 import PhaseSplash from './Splash'
+import HostBar from './HostBar'
 
 const STAGE_LABEL = {
   lobby: 'اللوبي', reveal: 'البطاقات', questions: 'الأسئلة', voting: 'التصويت', tie: 'تعادل', guess: 'التخمين', results: 'النتيجة',
@@ -70,10 +71,11 @@ export default function Game({ session, onExit, toast }) {
         </Page>
       </AnimatePresence>
 
-      <div className="has-dock" />
+      <div className={me.is_host ? 'has-dock host' : 'has-dock'} />
       <ReactionsLayer items={reactions} />
       <PhaseSplash phase={splash} onDone={() => setSplash(null)} />
-      {room.status !== 'reveal' && <PlayerDock card={card} me={me} showWord={showWord} onReact={(e) => react(e, me)} />}
+      <PlayerDock card={card} me={me} showWord={showWord} onReact={(e) => react(e, me)}
+        top={me.is_host ? <HostBar room={room} players={players} token={session.token} toast={toast} /> : null} />
 
       <Sheet open={sheet === 'share'} onClose={() => setSheet(null)}>
         <h3>📲 دعوة لاعبين</h3>

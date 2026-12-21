@@ -80,7 +80,6 @@ export function Reveal({ room, players, me, card, token, toast, patchMe }) {
         <div className="progress"><i style={{ width: `${(readyN / Math.max(1, active.length)) * 100}%` }} /></div>
         <p className="hint center mt8">{readyN} من {active.length} شافوا كلماتهم</p>
       </div>
-      {me.is_host && <button className="btn green block" onClick={go}>🎤 ابدأ الأسئلة {readyN < active.length ? '(بدون انتظار)' : ''}</button>}
     </>
   )
 }
@@ -217,14 +216,10 @@ export function Questions({ room, players, me, token, toast }) {
 
       {hostPicking && hostA && <button className="btn sm soft" onClick={() => setHostA(null)}>إلغاء الاختيار</button>}
 
-      {mode !== 'host' && target && (isAsker || isTarget || me.is_host) && (
-        <motion.button initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.97 }} className="btn orange block" disabled={busy} onClick={next}>
-          {mode === 'chain' ? `✅ تم — ${target.id === me.id ? 'دورك تسأل' : target.name + ' يسأل الحين'}` : '⏭️ السؤال التالي'}
-        </motion.button>
-      )}
-
-      {me.is_host && (
-        <button className={'btn block ' + (lapDone ? 'pink' : 'soft')} disabled={busy} onClick={voting}>🗳️ ابدأ التصويت</button>
+      {!me.is_host && target && (
+        <motion.div className="center soft-text" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ fontWeight: 700, fontSize: 14 }}>
+          ⏭️ المقدّم ينقلكم للسؤال الجاي لما يخلص الجواب
+        </motion.div>
       )}
 
       <TurnAlert show={!!alert} {...(alert || {})} onDone={() => setAlert(null)} />
@@ -240,13 +235,14 @@ export function Voting({ room, players, me, token, toast, patchMe }) {
   const [choice, setChoice] = useState(null)
   const [sent, setSent] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [fly, setFly] = useState(null)
   const voted = active.filter((p) => p.has_voted).length
   useEffect(() => { setSent(null); setChoice(null) }, [room.round])
 
   const send = async () => {
     setBusy(true)
     const prev = sent
-    setSent(choice); patchMe?.({ has_voted: true }); sfx.vote(); buzz(30)
+    setSent(choice); setFly(Date.now()); patchMe?.({ has_voted: true }); sfx.vote(); buzz(30)
     try { await api.vote(token, choice) } catch (e) { setSent(prev); toast(errText(e)) } finally { setBusy(false) }
   }
   const reveal = async () => { try { await api.reveal(token) } catch (e) { toast(errText(e)) } }
@@ -277,13 +273,13 @@ export function Voting({ room, players, me, token, toast, patchMe }) {
         onSelect={setChoice}
         marks={marks}
         center={center}
+        fly={fly}
       />
       {me.in_round && (
         <motion.button whileTap={{ scale: 0.97 }} className="btn pink block" disabled={busy || !choice || choice === sent} onClick={send}>
           {sent && choice === sent ? '✅ تم التصويت' : chosen ? `صوّت على ${chosen.name} 🎯` : 'اختر لاعب من الطاولة'}
         </motion.button>
       )}
-      {me.is_host && <button className="btn soft block" onClick={reveal}>🔓 اكشف النتيجة الحين</button>}
     </>
   )
 }
@@ -306,12 +302,7 @@ export function Tie({ room, players, me, token, toast }) {
         </motion.div></div>
       )}
       <VoteBreakdown room={room} players={players} />
-      {me.is_host ? (
-        <div className="stack">
-          <button className="btn primary block" onClick={() => call(() => api.startVoting(token))}>🔁 إعادة التصويت</button>
-          <button className="btn soft block" onClick={() => call(() => api.tieImposterWins(token))}>🕵️ اللي برا يفوز (هرب!)</button>
-        </div>
-      ) : <Waiting text="المقدّم يقرر: إعادة تصويت أو كشف" />}
+      {!me.is_host && <Waiting text="المقدّم يقرر: إعادة تصويت أو كشف" />}
     </>
   )
 }
@@ -416,16 +407,28 @@ export function Results({ room, players, me, token, toast }) {
     return amImp
   }, [out, amImp])
 
+  const [spot, setSpot] = useState(null)
+  const seated = players.filter((p) => p.in_round)
   useEffect(() => {
-    setStage(0); sfx.drum()
-    const t = setTimeout(() => {
+    setStage(0)
+    const ids = seated.map((p) => p.id)
+    const final = (r.imposters || [])[0]
+    const timers = []
+    let t = 0
+    const steps = Math.max(10, ids.length * 3)
+    for (let i = 0; i < steps; i++) {
+      t += 70 + i * i * 2.2 // يتباطأ تدريجياً مثل عجلة الحظ
+      const id = i === steps - 1 ? final : ids[i % ids.length]
+      timers.push(setTimeout(() => { setSpot(id); sfx.tap(); if (i === steps - 1) buzz([40, 30, 80]) }, t))
+    }
+    timers.push(setTimeout(() => {
       setStage(1)
       if (iWon || !me.in_round) {
         sfx.win()
-        confetti({ particleCount: 110, spread: 75, origin: { y: 0.35 }, colors: ['#7C5CFF', '#FFB547', '#FF7AA8', '#3CC48C', '#4CA8FF'], disableForReducedMotion: true })
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.35 }, colors: ['#7C5CFF', '#FFB547', '#FF7AA8', '#3CC48C', '#4CA8FF'], disableForReducedMotion: true })
       } else sfx.lose()
-    }, 1500)
-    return () => clearTimeout(t)
+    }, t + 1100))
+    return () => timers.forEach(clearTimeout)
   }, [room.round, out]) // eslint-disable-line
 
   const call = async (fn) => { setBusy(true); try { await fn() } catch (e) { toast(errText(e)) } finally { setBusy(false) } }
@@ -439,11 +442,15 @@ export function Results({ room, players, me, token, toast }) {
     <>
       <AnimatePresence mode="wait">
         {stage === 0 ? (
-          <motion.div key="drum" className="card center stack" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.18 } }}>
-            <motion.div animate={{ scale: [1, 1.12, 1], rotate: [0, -4, 4, 0] }} transition={{ duration: 0.5, repeat: Infinity }}>
-              <Mascot size={130} mood="shock" />
-            </motion.div>
-            <b style={{ fontSize: 22 }}>واللي برا السالفة هو…</b>
+          <motion.div key="drum" className="stack" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}>
+            <div className="status-hero hot"><span className="em">🔦</span><div><b>واللي برا السالفة هو…</b><span>الضوء يدوّر عليه 👀</span></div></div>
+            <GameTable
+              players={seated}
+              me={me}
+              selected={spot}
+              selTag="🔦"
+              center={<motion.div animate={{ rotate: 360 }} transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }} style={{ fontSize: 46 }}>🔦</motion.div>}
+            />
           </motion.div>
         ) : (
           <motion.div key="res" className="stack" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>
@@ -465,13 +472,7 @@ export function Results({ room, players, me, token, toast }) {
             <VoteBreakdown room={room} players={players} />
             <Scoreboard players={players} points={r.points} />
             {me.is_host ? (
-              <div className="stack">
-                <button className="btn green block" disabled={busy} onClick={() => call(() => api.startRound(token))} style={{ fontSize: 19 }}>🔄 جولة جديدة</button>
-                <div className="btn-row">
-                  <button className="btn soft sm" disabled={busy} onClick={() => call(() => api.lobby(token))}>⚙️ الإعدادات</button>
-                  <button className="btn soft sm" disabled={busy} onClick={() => call(() => api.resetScores(token))}>🧹 تصفير النقاط</button>
-                </div>
-              </div>
+              <button className="btn soft sm" disabled={busy} onClick={() => call(() => api.resetScores(token))}>🧹 تصفير النقاط</button>
             ) : <Waiting text="بانتظار المقدّم يبدأ جولة جديدة" />}
           </motion.div>
         )}

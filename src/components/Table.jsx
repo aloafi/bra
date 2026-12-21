@@ -13,7 +13,7 @@ function seat(i, n, meIndex) {
 }
 
 // طاولة اللعب: اللاعبين جالسين حولها، وسهم متحرك بين السائل والمسؤول
-export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [] }) {
+export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [], selTag = '🎯', fly = null }) {
   const n = players.length
   const meIndex = Math.max(0, players.findIndex((p) => p.id === me.id))
   const size = n <= 4 ? 74 : n <= 6 ? 64 : n <= 10 ? 54 : n <= 16 ? 44 : 36
@@ -63,6 +63,19 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
 
       <div className="table-center">{center}</div>
 
+      {/* ورقة التصويت تطير من مقعدك للصندوق */}
+      <AnimatePresence>
+        {fly && pos[me.id] && (
+          <motion.div
+            key={fly}
+            className="fly"
+            initial={{ left: pos[me.id].x + '%', top: pos[me.id].y + '%', scale: 0.6, rotate: -20, opacity: 0 }}
+            animate={{ left: ['' + pos[me.id].x + '%', '50%'], top: ['' + pos[me.id].y + '%', '44%'], scale: [0.6, 1.4, 0.4], rotate: [-20, 15, 0], opacity: [0, 1, 0] }}
+            transition={{ duration: 0.85, ease: 'easeInOut' }}
+          >📩</motion.div>
+        )}
+      </AnimatePresence>
+
       {players.map((p) => {
         const s = pos[p.id]
         const isA = p.id === asker, isT = p.id === target, isMe = p.id === me.id
@@ -90,7 +103,7 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
               <AnimatePresence>
                 {isA && <motion.span key="a" className="seat-tag a" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>🎤 يسأل</motion.span>}
                 {isT && <motion.span key="t" className="seat-tag t" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>💬 يجاوب</motion.span>}
-                {sel && <motion.span key="s" className="seat-tag s" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>🎯</motion.span>}
+                {sel && <motion.span key="s" className="seat-tag s" initial={{ scale: 0, y: 6 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0 }} transition={spring}>{selTag}</motion.span>}
               </AnimatePresence>
               {marks[p.id] && <motion.span className="seat-mark" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={spring}>{marks[p.id]}</motion.span>}
             </motion.button>
@@ -134,7 +147,7 @@ export function TurnAlert({ show, title, sub, emoji = '🎤', color = '#7C5CFF',
 
 // الشريط السفلي للاعب: كلمتي (اضغط مطوّلاً) + تفاعلات
 const EMOJIS = ['😂', '🤔', '😱', '👀', '🔥', '👏', '🤫', '😈']
-export function PlayerDock({ card, me, onReact, showWord = true }) {
+export function PlayerDock({ card, me, onReact, showWord = true, top = null }) {
   const [peek, setPeek] = useState(false)
   const [open, setOpen] = useState(false)
   const last = useRef(0)
@@ -156,6 +169,7 @@ export function PlayerDock({ card, me, onReact, showWord = true }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {top}
       <div className="dock">
         {showWord && card && card.role !== 'spectator' && (
           <button

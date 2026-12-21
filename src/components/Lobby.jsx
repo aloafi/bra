@@ -230,9 +230,6 @@ export default function Lobby({ room, players, me, token, toast }) {
             </div>
           </div>
 
-          <motion.button whileTap={{ scale: 0.97 }} className="btn green block" disabled={busy || playing < 3} onClick={start} style={{ fontSize: 20, minHeight: 62 }}>
-            {busy ? '…' : '🎬 ابدأ الجولة'}
-          </motion.button>
         </>
       ) : (
         <div className="card center stack">

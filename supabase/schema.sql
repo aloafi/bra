@@ -409,8 +409,7 @@ begin
   me := _bra_me(p_token);
   select * into r from bra_rooms where id = me.room_id;
   if r.status <> 'questions' then raise exception 'BAD_STATE'; end if;
-  if not me.is_host and me.id::text is distinct from (r.turn->>'asker')
-     and me.id::text is distinct from (r.turn->>'target') then raise exception 'NOT_YOUR_TURN'; end if;
+  if not me.is_host then raise exception 'NOT_HOST'; end if;
   perform _bra_advance(r.id);
   perform _bra_bump(r.id);
 end $$;
