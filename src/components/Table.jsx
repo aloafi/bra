@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { tint, spring } from './Fun'
+import { sfx, buzz } from '../lib/sfx'
+
+// مواقع اللاعبين حول الطاولة (دائرة/بيضاوي)
+function seat(i, n, meIndex) {
+  // نخلي «أنت» دائماً تحت في المنتصف
+  const k = (i - meIndex + n) % n
+  const a = Math.PI / 2 + (2 * Math.PI * k) / n
+  return { x: 50 + 41 * Math.cos(a), y: 50 + 39 * Math.sin(a) }
+}
+
+// طاولة اللعب: اللاعبين جالسين حولها، وسهم متحرك بين السائل والمسؤول
+export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [] }) {
+  const n = players.length
+  const meIndex = Math.max(0, players.findIndex((p) => p.id === me.id))
+  const size = n <= 6 ? 64 : n <= 10 ? 54 : n <= 16 ? 44 : 36
+  const pos = Object.fromEntries(players.map((p, i) => [p.id, seat(i, n, meIndex)]))
+  const a = asker && pos[asker]
+  const t = target && pos[target]
+
+  // منحنى السهم
+  let path = null
+  if (a && t) {
+    const mx = (a.x + t.x) / 2, my = (a.y + t.y) / 2
+    const cx = mx + (50 - mx) * 0.55, cy = my + (50 - my) * 0.55
+    const shrink = (p, q, d) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: p.x + (dx / L) * d, y: p.y + (dy / L) * d } }
+    const s = shrink(a, { x: cx, y: cy }, 8), e = shrink(t, { x: cx, y: cy }, 9)
+    path = `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`
+  }
+
+  return (
+    <div className="table-wrap">
+      <div className="table-felt" />
+      <svg className="table-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <marker id="arrowhead" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#7C5CFF" stroke="#2B2540" strokeWidth="1.2" />
+          </marker>
+        </defs>
+        <AnimatePresence>
+          {path && (
+            <motion.path
+              key={path}
+              d={path}
+              fill="none"
+              stroke="#7C5CFF"
+              strokeLinecap="round"
+              markerEnd="url(#arrowhead)"
+              vectorEffect="non-scaling-stroke"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              style={{ strokeWidth: 4 }}
+            />
+          )}
+        </AnimatePresence>
+      </svg>
+
+      <div className="table-center">{center}</div>
+
+      {players.map((p) => {
+        const s = pos[p.id]
+        const isA = p.id === asker, isT = p.id === target, isMe = p.id === me.id
+        const sel = selected === p.id
+        const can = selectable && selectable(p)
+        return (
+          <motion.button
+            type="button"
+            key={p.id}
+            className={'seat' + (isA ? ' asker' : '') + (isT ? ' target' : '') + (sel ? ' sel' : '') + (can ? ' can' : '') + (dimIds.includes(p.id) ? ' dim' : '')}
+            style={{ left: s.x + '%', top: s.y + '%', '--sz': size + 'px' }}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: isA || isT ? 1.14 : sel ? 1.1 : 1, opacity: 1 }}
+            transition={spring}
+            whileTap={can ? { scale: 0.9 } : undefined}
+            onClick={() => { if (can) { onSelect?.(p.id); sfx.tap(); buzz(12) } }}
+            disabled={!can}
+          >
+            <span className="seat-av" style={{ background: tint(p.avatar) }}>
+              {p.avatar}
+              {(isA || isT) && <motion.span className="seat-pulse" animate={{ scale: [1, 1.35], opacity: [0.6, 0] }} transition={{ duration: 1.4, repeat: Infinity }} />}
+            </span>
+            <span className="seat-name">{isMe ? 'أنت' : p.name}</span>
+            {isA && <span className="seat-tag a">يسأل</span>}
+            {isT && <span className="seat-tag t">يجاوب</span>}
+            {marks[p.id] && <span className="seat-mark">{marks[p.id]}</span>}
+          </motion.button>
+        )
+      })}
+    </div>
+  )
+}
+
+// تنبيه كبير لما يجي دورك
+export function TurnAlert({ show, title, sub, emoji = '🎤', color = '#7C5CFF', onDone }) {
+  useEffect(() => {
+    if (!show) return
+    sfx.turn(); buzz([60, 40, 60])
+    const t = setTimeout(() => onDone?.(), 2000)
+    return () => clearTimeout(t)
+  }, [show]) // eslint-disable-line
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div className="turn-alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDone}>
+          <motion.div
+            className="turn-card"
+            style={{ background: color }}
+            initial={{ scale: 0.4, rotate: -8, y: 40 }}
+            animate={{ scale: 1, rotate: 0, y: 0 }}
+            exit={{ scale: 0.8, opacity: 0, transition: { duration: 0.18 } }}
+            transition={{ type: 'spring', stiffness: 260, damping: 16 }}
+          >
+            <motion.div animate={{ rotate: [0, -12, 12, -6, 0], scale: [1, 1.15, 1] }} transition={{ duration: 0.8, delay: 0.2 }} style={{ fontSize: 64 }}>{emoji}</motion.div>
+            <b>{title}</b>
+            {sub && <span>{sub}</span>}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+// الشريط السفلي للاعب: كلمتي (اضغط مطوّلاً) + تفاعلات
+const EMOJIS = ['😂', '🤔', '😱', '👀', '🔥', '👏', '🤫', '😈']
+export function PlayerDock({ card, me, onReact, showWord = true }) {
+  const [peek, setPeek] = useState(false)
+  const [open, setOpen] = useState(false)
+  const last = useRef(0)
+  const imp = card?.role === 'imposter'
+  const send = (e) => {
+    const now = Date.now()
+    if (now - last.current < 600) return
+    last.current = now
+    onReact(e); sfx.pop(); buzz(10)
+  }
+  const start = (e) => { e.preventDefault(); setPeek(true); sfx.flip(); buzz(15) }
+  const end = () => setPeek(false)
+  return (
+    <div className="dock-wrap">
+      <AnimatePresence>
+        {open && (
+          <motion.div className="emoji-bar" initial={{ y: 20, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 14, opacity: 0 }} transition={spring}>
+            {EMOJIS.map((e) => <motion.button whileTap={{ scale: 1.4 }} key={e} onClick={() => send(e)}>{e}</motion.button>)}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="dock">
+        {showWord && card && card.role !== 'spectator' && (
+          <button
+            className={'peek' + (peek ? ' on' : '') + (imp && peek ? ' imp' : '')}
+            onPointerDown={start} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              {peek ? (
+                <motion.span key="w" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.12 }}>
+                  {imp ? '🕵️ أنت برا السالفة' : card.role === 'moderator' ? `🎙️ ${card.word}` : `🃏 ${card.word}`}
+                </motion.span>
+              ) : (
+                <motion.span key="h" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.12 }}>
+                  👆 اضغط مطوّلاً لكلمتك
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </button>
+        )}
+        <motion.button whileTap={{ scale: 0.9 }} className={'react-btn' + (open ? ' on' : '')} onClick={() => setOpen((o) => !o)} aria-label="تفاعلات">😄</motion.button>
+      </div>
+    </div>
+  )
+}
+
+// التفاعلات الطايرة فوق الشاشة
+export function ReactionsLayer({ items }) {
+  return (
+    <div className="reactions" aria-hidden>
+      <AnimatePresence>
+        {items.map((r) => (
+          <motion.div
+            key={r.key}
+            className="reaction"
+            style={{ left: r.x + '%' }}
+            initial={{ y: 0, opacity: 0, scale: 0.4 }}
+            animate={{ y: -320, opacity: [0, 1, 1, 0], scale: [0.4, 1.2, 1, 0.9], x: [0, 12, -10, 6] }}
+            transition={{ duration: 2.4, ease: 'easeOut' }}
+          >
+            <span className="re">{r.emoji}</span>
+            {r.name && <span className="rn">{r.name}</span>}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  )
+}

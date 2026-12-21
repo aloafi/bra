@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import { api, errText } from '../lib/api'
 import { sfx, buzz } from '../lib/sfx'
 import { Avatar, Mascot, Waiting, spring, softSpring, listV, itemV } from './Fun'
 import { MODES } from './Rules'
+import { GameTable, TurnAlert } from './Table'
 
 const byId = (players) => Object.fromEntries(players.map((p) => [p.id, p]))
 
@@ -50,13 +51,13 @@ export function WordCard({ card, startFlipped = false, onFlip }) {
   )
 }
 
-export function Reveal({ room, players, me, card, token, toast }) {
+export function Reveal({ room, players, me, card, token, toast, patchMe }) {
   const [seen, setSeen] = useState(false)
   const active = players.filter((p) => p.in_round)
   const readyN = active.filter((p) => p.ready).length
   const spectator = !me.in_round && !me.is_host
 
-  const ready = async () => { try { await api.ready(token); sfx.pop() } catch (e) { toast(errText(e)) } }
+  const ready = async () => { patchMe?.({ ready: true }); sfx.pop(); buzz(20); try { await api.ready(token) } catch (e) { toast(errText(e)) } }
   const go = async () => { try { await api.startQuestions(token); sfx.turn() } catch (e) { toast(errText(e)) } }
 
   if (spectator) return <SpectatorNote />
@@ -110,7 +111,16 @@ function TurnTimer({ seconds, startedAt }) {
 }
 
 // ===================== الأسئلة =====================
-export function Questions({ room, players, me, token, toast, openCard }) {
+function StatusHero({ em, title, sub, tone = '' }) {
+  return (
+    <motion.div key={title} className={'status-hero ' + tone} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>
+      <motion.span className="em" animate={{ rotate: [0, -10, 10, 0] }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.4 }}>{em}</motion.span>
+      <div style={{ minWidth: 0 }}><b>{title}</b>{sub && <span>{sub}</span>}</div>
+    </motion.div>
+  )
+}
+
+export function Questions({ room, players, me, token, toast }) {
   const map = byId(players)
   const active = players.filter((p) => p.in_round)
   const t = room.turn || {}
@@ -121,161 +131,151 @@ export function Questions({ room, players, me, token, toast, openCard }) {
   const isAsker = t.asker === me.id
   const isTarget = t.target === me.id
   const [hostA, setHostA] = useState(null)
-  const [hostB, setHostB] = useState(null)
+  const [alert, setAlert] = useState(null)
+  const [busy, setBusy] = useState(false)
   const secs = room.settings?.turn_seconds || 0
+  const lastTurn = useRef('')
 
-  useEffect(() => { sfx.turn(); if (isAsker || isTarget) buzz(40) }, [t.asker, t.target, t.n]) // eslint-disable-line
+  // تنبيه كبير لما يجي دورك
+  useEffect(() => {
+    const k = `${t.n}-${t.asker}-${t.target}`
+    if (k === lastTurn.current) return
+    lastTurn.current = k
+    if (isAsker && target) setAlert({ title: 'دورك تسأل!', sub: `اسأل ${target.name} سؤال ذكي 🧠`, emoji: '🎤', color: '#7C5CFF' })
+    else if (isAsker && !target && mode === 'chain') setAlert({ title: 'دورك!', sub: 'اختر مين تسأل من الطاولة 👆', emoji: '👆', color: '#7C5CFF' })
+    else if (isTarget) setAlert({ title: 'انسألت!', sub: `${asker?.name} بيسألك… جاوب بحذر 😬`, emoji: '😬', color: '#FF7AA8' })
+    else sfx.turn()
+  }, [t.n, t.asker, t.target]) // eslint-disable-line
 
-  const call = async (fn) => { try { await fn() } catch (e) { toast(errText(e)) } }
+  const call = async (fn) => { if (busy) return; setBusy(true); try { await fn() } catch (e) { toast(errText(e)) } finally { setBusy(false) } }
   const next = () => call(() => api.nextTurn(token))
-  const pick = (id) => call(() => api.pickTarget(token, id))
-  const setTurn = () => call(async () => { await api.setTurn(token, hostA, hostB); setHostA(null); setHostB(null) })
   const voting = () => call(() => api.startVoting(token))
 
   const n = t.n || 0, max = t.max || active.length
   const lapDone = n > max
-  const choosing = mode === 'chain' && asker && !target
+  const choosing = mode === 'chain' && asker && !target && (isAsker || me.is_host)
   const hostPicking = mode === 'host' && me.is_host
+  const prevAsker = (t.history || []).at(-1)?.a
+
+  // من يقدر يضغط على الطاولة؟
+  let selectable = null, onSelect = null, selected = null
+  if (choosing) {
+    selectable = (p) => p.in_round && p.id !== t.asker && (p.id !== prevAsker || active.length <= 2)
+    onSelect = (id) => call(() => api.pickTarget(token, id))
+  } else if (hostPicking) {
+    selectable = (p) => p.in_round && p.id !== hostA
+    selected = hostA
+    onSelect = (id) => {
+      if (!hostA) setHostA(id)
+      else call(async () => { await api.setTurn(token, hostA, id); setHostA(null) })
+    }
+  }
+
+  // نص الحالة
+  let hero
+  if (choosing && isAsker) hero = { em: '👆', title: 'اختر مين تسأل', sub: 'اضغط على لاعب في الطاولة', tone: 'mine' }
+  else if (hostPicking) hero = { em: '🎙️', title: hostA ? `${map[hostA]?.name} يسأل مين؟` : 'مين يسأل؟', sub: hostA ? 'اختر اللي يجاوب' : 'اختر السائل من الطاولة', tone: 'mine' }
+  else if (isAsker && target) hero = { em: '🎤', title: `دورك تسأل ${target.name}`, sub: 'سؤال يكشف البرا بدون ما تفضح الكلمة', tone: 'mine' }
+  else if (isTarget) hero = { em: '😬', title: `${asker?.name} يسألك`, sub: 'جاوب بذكاء — لا تعطي تفاصيل كثير', tone: 'hot' }
+  else if (asker && target) hero = { em: '👂', title: `${asker.name} يسأل ${target.name}`, sub: 'ركّز في الجواب… مين يجاري؟' }
+  else if (asker) hero = { em: '🤔', title: `${asker.name} يختار مين يسأل`, sub: 'لحظات…' }
+  else hero = { em: '⏳', title: 'المقدّم يجهّز الدور', sub: modeObj?.name }
+
+  const center = (
+    <>
+      <span style={{ fontSize: 13, fontWeight: 800, background: 'rgba(0,0,0,.18)', borderRadius: 999, padding: '2px 10px' }}>{room.category_emoji} {card_cat(room)}</span>
+      {secs > 0 && target ? <TurnTimer key={t.started_at} seconds={secs} startedAt={t.started_at} /> : <b style={{ fontSize: 30 }}>{Math.max(1, Math.min(n, max))}<small style={{ fontSize: 14 }}> / {max}</small></b>}
+      <small>{lapDone ? 'خلصت اللفّة 🗳️' : 'سؤال'}</small>
+    </>
+  )
 
   return (
     <>
-      <div className="btn-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <StatusHero {...hero} />
+
+      <GameTable
+        players={active}
+        me={me}
+        asker={t.asker}
+        target={t.target}
+        selectable={selectable}
+        onSelect={onSelect}
+        selected={selected}
+        center={center}
+      />
+
+      <div className="btn-row" style={{ justifyContent: 'center' }}>
         <span className="pill soft" style={{ flex: 'none' }}>{modeObj?.e} {modeObj?.name}</span>
-        {me.in_round && <button className="btn sm soft" style={{ flex: 'none' }} onClick={openCard}>🃏 كلمتي</button>}
       </div>
 
-      <div className="card">
-        <AnimatePresence mode="wait">
-          {asker ? (
-            <motion.div key={`${t.asker}-${t.target}-${n}`} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }} transition={softSpring}>
-              <div className="duel">
-                <div className="side">
-                  <motion.div initial={{ x: 40, rotate: 10 }} animate={{ x: 0, rotate: 0 }} transition={spring}><Avatar p={asker} size="lg" /></motion.div>
-                  <b>{asker.id === me.id ? 'أنت' : asker.name}</b><span>يسأل</span>
-                </div>
-                <motion.div className="arrow" animate={{ x: [0, -8, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}>👈</motion.div>
-                <div className="side">
-                  {target ? (
-                    <>
-                      <motion.div initial={{ x: -40, rotate: -10 }} animate={{ x: 0, rotate: 0 }} transition={spring}><Avatar p={target} size="lg" /></motion.div>
-                      <b>{target.id === me.id ? 'أنت' : target.name}</b><span>يجاوب</span>
-                    </>
-                  ) : (
-                    <>
-                      <div className="avatar lg" style={{ background: '#fff', borderStyle: 'dashed' }}>❔</div>
-                      <b>…</b><span>يختار</span>
-                    </>
-                  )}
-                </div>
-              </div>
-              {isAsker && target && <p className="center mt8" style={{ fontWeight: 800, color: 'var(--purple)' }}>دورك! اسأل {target.name} سؤال ذكي 🧠</p>}
-              {isTarget && <p className="center mt8" style={{ fontWeight: 800, color: 'var(--pink)' }}>جاوب بحذر 😬</p>}
-            </motion.div>
-          ) : (
-            <motion.div key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <Waiting text={mode === 'host' ? 'المقدّم يختار مين يسأل مين…' : 'لحظة…'} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {secs > 0 && target && <div className="mt12"><TurnTimer key={t.started_at} seconds={secs} startedAt={t.started_at} /></div>}
-
-        <div className="mt16">
-          <div className="progress"><i style={{ width: `${Math.max(0, Math.min(100, ((n - 1) / max) * 100))}%` }} /></div>
-          <p className="hint center mt8">سؤال {Math.max(1, Math.min(n, max))} من {max} {lapDone && '— خلصت اللفّة، وقت التصويت؟ 🗳️'}</p>
-        </div>
-      </div>
-
-      {/* اختيار المسؤول في نظام «اللي ينسأل يسأل» */}
-      {choosing && (isAsker || me.is_host) && (
-        <div className="card">
-          <div className="card-title">👆 {isAsker ? 'اختر مين تسأل' : `اختر لـ${asker.name}`}</div>
-          <PickGrid players={active.filter((p) => p.id !== t.asker && p.id !== t.history?.at?.(-1)?.a)} onPick={pick} fallback={active.filter((p) => p.id !== t.asker)} />
-        </div>
-      )}
-
-      {/* المقدّم يحدد الدور */}
-      {hostPicking && (
-        <div className="card">
-          <div className="card-title">🎙️ {hostA ? 'مين يجاوب؟' : 'مين يسأل؟'}</div>
-          <PickGrid players={active.filter((p) => p.id !== hostA)} selected={hostA} onPick={(id) => { sfx.tap(); hostA ? setHostB(id) : setHostA(id) }} />
-          {hostA && (
-            <div className="btn-row mt12">
-              <button className="btn sm soft" onClick={() => { setHostA(null); setHostB(null) }}>إعادة</button>
-              <button className="btn sm primary" disabled={!hostB} onClick={setTurn}>{hostB ? `${map[hostA]?.name} يسأل ${map[hostB]?.name} ✅` : 'اختر المسؤول'}</button>
-            </div>
-          )}
-        </div>
-      )}
+      {hostPicking && hostA && <button className="btn sm soft" onClick={() => setHostA(null)}>إلغاء الاختيار</button>}
 
       {mode !== 'host' && target && (isAsker || isTarget || me.is_host) && (
-        <motion.button whileTap={{ scale: 0.97 }} className="btn orange block" onClick={next}>
+        <motion.button initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.97 }} className="btn orange block" disabled={busy} onClick={next}>
           {mode === 'chain' ? `✅ تم — ${target.id === me.id ? 'دورك تسأل' : target.name + ' يسأل الحين'}` : '⏭️ السؤال التالي'}
         </motion.button>
       )}
 
       {me.is_host && (
-        <button className={'btn block ' + (lapDone ? 'pink' : 'soft')} onClick={voting}>🗳️ ابدأ التصويت</button>
+        <button className={'btn block ' + (lapDone ? 'pink' : 'soft')} disabled={busy} onClick={voting}>🗳️ ابدأ التصويت</button>
       )}
+
+      <TurnAlert show={!!alert} {...(alert || {})} onDone={() => setAlert(null)} />
     </>
   )
 }
 
-function PickGrid({ players, onPick, selected, fallback }) {
-  const list = players.length ? players : fallback || []
-  return (
-    <motion.div className="players" variants={listV} initial="hidden" animate="show">
-      {list.map((p) => (
-        <motion.button variants={itemV} whileTap={{ scale: 0.93 }} key={p.id} className={'player pick' + (selected === p.id ? ' selected' : '')} onClick={() => onPick(p.id)}>
-          <Avatar p={p} /><div className="name">{p.name}</div>
-        </motion.button>
-      ))}
-    </motion.div>
-  )
-}
+const card_cat = (room) => room.category_name || ''
 
 // ===================== التصويت =====================
-export function Voting({ room, players, me, token, toast }) {
+export function Voting({ room, players, me, token, toast, patchMe }) {
   const active = players.filter((p) => p.in_round)
   const [choice, setChoice] = useState(null)
   const [sent, setSent] = useState(null)
+  const [busy, setBusy] = useState(false)
   const voted = active.filter((p) => p.has_voted).length
   useEffect(() => { setSent(null); setChoice(null) }, [room.round])
 
   const send = async () => {
-    try { await api.vote(token, choice); setSent(choice); sfx.vote(); buzz(30) } catch (e) { toast(errText(e)) }
+    setBusy(true)
+    const prev = sent
+    setSent(choice); patchMe?.({ has_voted: true }); sfx.vote(); buzz(30)
+    try { await api.vote(token, choice) } catch (e) { setSent(prev); toast(errText(e)) } finally { setBusy(false) }
   }
   const reveal = async () => { try { await api.reveal(token) } catch (e) { toast(errText(e)) } }
+  const marks = Object.fromEntries(active.filter((p) => p.has_voted).map((p) => [p.id, '✓']))
+  const chosen = players.find((p) => p.id === choice)
+
+  const center = (
+    <>
+      <motion.div animate={{ rotate: [0, -8, 8, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ fontSize: 34 }}>🗳️</motion.div>
+      <b>{voted} / {active.length}</b>
+      <small>صوّتوا</small>
+    </>
+  )
 
   return (
     <>
-      <div className="center stack" style={{ gap: 6 }}>
-        <motion.div animate={{ rotate: [0, -6, 6, 0] }} transition={{ duration: 2, repeat: Infinity }} style={{ fontSize: 52 }}>🗳️</motion.div>
-        <h2 style={{ fontSize: 26, fontWeight: 900 }}>مين برا السالفة؟</h2>
-        <p className="hint">صوّت على اللي تشك فيه — تقدر تغيّر صوتك قبل ما يخلص الكل</p>
-      </div>
-
-      {me.in_round ? (
-        <div className="card">
-          <motion.div className="players" variants={listV} initial="hidden" animate="show">
-            {active.filter((p) => p.id !== me.id).map((p) => (
-              <motion.button variants={itemV} whileTap={{ scale: 0.93 }} key={p.id} className={'player pick' + (choice === p.id ? ' selected' : '')} onClick={() => { setChoice(p.id); sfx.tap() }}>
-                <Avatar p={p} /><div className="name">{p.name}</div>
-                {p.has_voted && <span className="check" title="صوّت">✓</span>}
-                {sent === p.id && <span className="tag">صوتك</span>}
-              </motion.button>
-            ))}
-          </motion.div>
-          <button className="btn pink block mt16" disabled={!choice || choice === sent} onClick={send}>
-            {sent && choice === sent ? '✅ تم التصويت' : sent ? 'غيّر صوتي' : 'صوّت 🎯'}
-          </button>
-        </div>
-      ) : <div className="card center"><p className="hint">الجولة في التصويت 👀</p></div>}
-
-      <div className="card tight">
-        <div className="progress"><i style={{ width: `${(voted / Math.max(1, active.length)) * 100}%`, background: 'var(--pink)' }} /></div>
-        <p className="hint center mt8">صوّت {voted} من {active.length}</p>
-      </div>
+      <StatusHero
+        em={sent ? '✅' : '🎯'}
+        title={!me.in_round ? 'الجولة في التصويت' : sent ? `صوّت على ${players.find((p) => p.id === sent)?.name}` : 'مين برا السالفة؟'}
+        sub={!me.in_round ? 'تفرّج 👀' : sent ? 'تقدر تغيّر صوتك قبل ما يخلص الكل' : 'اضغط على اللي تشك فيه في الطاولة'}
+        tone={me.in_round && !sent ? 'mine' : ''}
+      />
+      <GameTable
+        players={active}
+        me={me}
+        selectable={me.in_round ? (p) => p.id !== me.id : null}
+        selected={choice}
+        onSelect={setChoice}
+        marks={marks}
+        center={center}
+      />
+      {me.in_round && (
+        <motion.button whileTap={{ scale: 0.97 }} className="btn pink block" disabled={busy || !choice || choice === sent} onClick={send}>
+          {sent && choice === sent ? '✅ تم التصويت' : chosen ? `صوّت على ${chosen.name} 🎯` : 'اختر لاعب من الطاولة'}
+        </motion.button>
+      )}
       {me.is_host && <button className="btn soft block" onClick={reveal}>🔓 اكشف النتيجة الحين</button>}
     </>
   )

@@ -7,13 +7,14 @@ import { Page, Sheet, Waiting, Mascot } from './Fun'
 import Lobby, { ShareBox } from './Lobby'
 import Rules from './Rules'
 import { Reveal, Questions, Voting, Tie, Guess, Results, WordCard, Scoreboard } from './Stages'
+import { PlayerDock, ReactionsLayer } from './Table'
 
 const STAGE_LABEL = {
   lobby: 'اللوبي', reveal: 'البطاقات', questions: 'الأسئلة', voting: 'التصويت', tie: 'تعادل', guess: 'التخمين', results: 'النتيجة',
 }
 
 export default function Game({ session, onExit, toast }) {
-  const { room, players, card, online } = useRoom(session, (msg) => { toast(msg); onExit() })
+  const { room, players, card, online, reactions, react, patchMe } = useRoom(session, (msg) => { toast(msg); onExit() })
   const [sheet, setSheet] = useState(null)
   const [sound, setSound] = useState(sfxEnabled())
   const me = players.find((p) => p.id === session.player_id)
@@ -27,7 +28,9 @@ export default function Game({ session, onExit, toast }) {
     )
   }
 
-  const props = { room, players, me, card, token: session.token, toast }
+  const props = { room, players, me, card, token: session.token, toast, patchMe }
+  const inPlay = ['questions', 'voting', 'tie', 'guess'].includes(room.status)
+  const showWord = inPlay && (me.in_round || card?.role === 'moderator')
   const leave = async () => {
     if (!confirm('متأكد تبي تطلع من الجلسة؟')) return
     try { await api.leave(session.token) } catch { /* ignore */ }
@@ -50,13 +53,17 @@ export default function Game({ session, onExit, toast }) {
         <Page k={room.status + '-' + room.round}>
           {room.status === 'lobby' && <Lobby {...props} />}
           {room.status === 'reveal' && <Reveal {...props} />}
-          {room.status === 'questions' && <Questions {...props} openCard={() => setSheet('card')} />}
+          {room.status === 'questions' && <Questions {...props} />}
           {room.status === 'voting' && <Voting {...props} />}
           {room.status === 'tie' && <Tie {...props} />}
           {room.status === 'guess' && <Guess {...props} />}
           {room.status === 'results' && <Results {...props} />}
         </Page>
       </AnimatePresence>
+
+      <div className="has-dock" />
+      <ReactionsLayer items={reactions} />
+      {room.status !== 'reveal' && <PlayerDock card={card} me={me} showWord={showWord} onReact={(e) => react(e, me)} />}
 
       <Sheet open={sheet === 'share'} onClose={() => setSheet(null)}>
         <h3>📲 دعوة لاعبين</h3>

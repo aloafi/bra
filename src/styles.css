@@ -288,3 +288,76 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* ===== طاولة اللعب ===== */
+.table-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1.02; max-width: 470px; margin: 4px auto 0; }
+.table-felt {
+  position: absolute; inset: 15% 13%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #8FDDB8, #3CC48C 70%);
+  border: var(--b); box-shadow: 0 7px 0 var(--line), inset 0 0 0 10px rgba(255,255,255,.22);
+}
+.table-felt::after { content: ""; position: absolute; inset: 9%; border-radius: 50%; border: 2.5px dashed rgba(255,255,255,.55); }
+.table-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+.table-center { position: absolute; inset: 27% 24%; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.18); pointer-events: none; }
+.table-center > * { pointer-events: auto; }
+.table-center b { font-size: 17px; font-weight: 900; line-height: 1.35; }
+.table-center small { font-size: 12.5px; font-weight: 700; opacity: .95; }
+.seat {
+  position: absolute; transform: translate(-50%, -50%); z-index: 4; background: none; border: 0; padding: 0; cursor: default;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; width: calc(var(--sz) + 34px);
+}
+.seat.can { cursor: pointer; }
+.seat:disabled { color: inherit; }
+.seat-av {
+  position: relative; width: var(--sz); height: var(--sz); border-radius: 32%; border: var(--b); box-shadow: var(--sh-sm);
+  display: grid; place-items: center; font-size: calc(var(--sz) * .55); transition: background .2s, box-shadow .2s;
+}
+.seat-pulse { position: absolute; inset: -6px; border-radius: 36%; border: 3px solid var(--purple); pointer-events: none; }
+.seat.target .seat-pulse { border-color: var(--pink); }
+.seat.asker .seat-av { box-shadow: 0 0 0 4px var(--purple), var(--sh-sm); }
+.seat.target .seat-av { box-shadow: 0 0 0 4px var(--pink), var(--sh-sm); }
+.seat.sel .seat-av { background: var(--orange) !important; box-shadow: 0 0 0 4px var(--orange), var(--sh-sm); }
+.seat.can:not(.sel) .seat-av { animation: wiggle 2.8s ease-in-out infinite; }
+.seat.dim { opacity: .4; }
+@keyframes wiggle { 0%, 88%, 100% { transform: rotate(0) } 92% { transform: rotate(-6deg) } 96% { transform: rotate(6deg) } }
+.seat-name { font-size: 12.5px; font-weight: 800; background: var(--paper); border: 2px solid var(--line); border-radius: 999px; padding: 0 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.6; }
+.seat-tag { position: absolute; top: -12px; font-size: 10.5px; font-weight: 900; color: #fff; border: 2px solid var(--line); border-radius: 999px; padding: 0 7px; line-height: 1.6; }
+.seat-tag.a { background: var(--purple); }
+.seat-tag.t { background: var(--pink); }
+.seat-mark { position: absolute; top: -6px; inset-inline-end: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--green); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 900; }
+
+/* ===== تنبيه الدور ===== */
+.turn-alert { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(43,37,64,.35); backdrop-filter: blur(4px); padding: 24px; }
+.turn-card { border: var(--b); border-radius: 34px; box-shadow: 0 9px 0 var(--line); color: #fff; padding: 28px 30px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 260px; max-width: 360px; }
+.turn-card b { font-size: 30px; font-weight: 900; line-height: 1.25; text-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.turn-card span { font-size: 16px; font-weight: 700; opacity: .95; }
+
+/* ===== الشريط السفلي ===== */
+.has-dock { padding-bottom: 96px; }
+.dock-wrap { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 14px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
+.dock { pointer-events: auto; width: 100%; max-width: 530px; display: flex; gap: 10px; }
+.peek {
+  flex: 1; min-height: 58px; border: var(--b); border-radius: 20px; background: var(--ink); color: #fff; font-weight: 800; font-size: 17px;
+  box-shadow: var(--sh); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; overflow: hidden;
+  transition: background .15s, transform .1s;
+}
+.peek.on { background: var(--purple); transform: translateY(3px); box-shadow: 0 2px 0 var(--line); }
+.peek.imp { background: var(--pink); }
+.react-btn { width: 58px; min-height: 58px; border: var(--b); border-radius: 20px; background: var(--yellow); font-size: 26px; box-shadow: var(--sh); cursor: pointer; }
+.react-btn.on { background: var(--orange); }
+.emoji-bar { pointer-events: auto; display: flex; gap: 4px; background: var(--paper); border: var(--b); border-radius: 999px; padding: 6px 8px; box-shadow: var(--sh-sm); }
+.emoji-bar button { border: 0; background: none; font-size: 27px; width: 40px; height: 40px; cursor: pointer; border-radius: 50%; }
+.emoji-bar button:active { background: var(--bg2); }
+
+.reactions { position: fixed; left: 0; right: 0; bottom: 90px; height: 0; z-index: 60; pointer-events: none; }
+.reaction { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); }
+.reaction .re { font-size: 42px; filter: drop-shadow(0 3px 0 rgba(43,37,64,.2)); }
+.reaction .rn { font-size: 11.5px; font-weight: 800; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 8px; }
+
+/* ===== بطاقة الحالة للاعب ===== */
+.status-hero { display: flex; align-items: center; gap: 12px; background: var(--paper); border: var(--b); border-radius: 24px; box-shadow: var(--sh-sm); padding: 12px 14px; }
+.status-hero .em { font-size: 34px; flex: none; }
+.status-hero b { display: block; font-size: 17px; font-weight: 900; }
+.status-hero span { display: block; font-size: 13.5px; color: var(--ink-soft); font-weight: 600; margin-top: 1px; }
+.status-hero.mine { background: var(--purple-soft); }
+.status-hero.hot { background: var(--pink-soft); }

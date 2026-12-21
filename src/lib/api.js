@@ -32,9 +32,14 @@ export function errText(e) {
   return 'صار خطأ، جرّب مرة ثانية'
 }
 
+const listeners = new Set()
+export function onMutation(fn) { listeners.add(fn); return () => listeners.delete(fn) }
+const READS = new Set(['bra_get_card', 'bra_resume', 'bra_guess_options', 'bra_ping', 'bra_create_room', 'bra_join_room'])
+
 export async function rpc(fn, args = {}) {
   const { data, error } = await sb.rpc(fn, args)
   if (error) throw error
+  if (!READS.has(fn)) listeners.forEach((l) => { try { l(fn) } catch { /* ignore */ } })
   return data
 }
 

@@ -38,7 +38,7 @@ export default function Home({ onEnter, initialCode, toast }) {
     <div className="card stack">
       <div>
         <label className="label">اسمك</label>
-        <input className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="مثلاً: إيمان" autoComplete="nickname" />
+        <input className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="اكتب اسمك هنا" autoComplete="nickname" />
       </div>
       <div>
         <label className="label">اختر شخصيتك</label>
