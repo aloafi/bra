@@ -24,9 +24,9 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
   let path = null
   if (a && t) {
     const mx = (a.x + t.x) / 2, my = (a.y + t.y) / 2
-    const cx = mx + (50 - mx) * 0.55, cy = my + (50 - my) * 0.55
+    const cx = mx + (50 - mx) * 0.75, cy = my + (50 - my) * 0.75
     const shrink = (p, q, d) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: p.x + (dx / L) * d, y: p.y + (dy / L) * d } }
-    const s = shrink(a, { x: cx, y: cy }, 9), e = shrink(t, { x: cx, y: cy }, 11)
+    const s = shrink(a, { x: cx, y: cy }, 12), e = shrink(t, { x: cx, y: cy }, 13.5)
     path = `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`
   }
 
