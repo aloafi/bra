@@ -13,7 +13,7 @@ function seat(i, n, meIndex) {
 }
 
 // طاولة اللعب: اللاعبين جالسين حولها، وسهم متحرك بين السائل والمسؤول
-export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [], selTag = '🎯', fly = null }) {
+export function GameTable({ players, me, asker, target, selectable, selected, onSelect, marks = {}, center, dimIds = [], selTag = '🎯', fly = null, arrows = [] }) {
   const n = players.length
   const meIndex = Math.max(0, players.findIndex((p) => p.id === me.id))
   const size = n <= 4 ? 74 : n <= 6 ? 64 : n <= 10 ? 54 : n <= 16 ? 44 : 36
@@ -22,14 +22,15 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
   const t = target && pos[target]
 
   // منحنى السهم
-  let path = null
-  if (a && t) {
+  const curve = (a, t, bend = 0.75) => {
     const mx = (a.x + t.x) / 2, my = (a.y + t.y) / 2
-    const cx = mx + (50 - mx) * 0.75, cy = my + (50 - my) * 0.75
+    const cx = mx + (50 - mx) * bend, cy = my + (50 - my) * bend
     const shrink = (p, q, d) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: p.x + (dx / L) * d, y: p.y + (dy / L) * d } }
     const s = shrink(a, { x: cx, y: cy }, 12), e = shrink(t, { x: cx, y: cy }, 15)
-    path = `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`
+    return `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`
   }
+  const path = a && t ? curve(a, t) : null
+  const multi = arrows.filter((x) => pos[x.from] && pos[x.to]).map((x, i) => ({ ...x, d: curve(pos[x.from], pos[x.to], 0.55 + (i % 3) * 0.12) }))
 
   return (
     <div className="table-wrap">
@@ -39,6 +40,28 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
           <marker id="arrowhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="#7C5CFF" stroke="#2B2540" strokeWidth="1.2" />
           </marker>
+          <marker id="arrowpink" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#FF7AA8" stroke="#2B2540" strokeWidth="1.2" />
+          </marker>
+          <marker id="arrowgreen" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#3CC48C" stroke="#2B2540" strokeWidth="1.2" />
+          </marker>
+        </defs>
+        {multi.map((x, i) => (
+          <motion.path
+            key={x.from + x.to}
+            d={x.d}
+            fill="none"
+            stroke={x.good ? '#2FA673' : '#FF7AA8'}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+            markerEnd={x.good ? 'url(#arrowgreen)' : 'url(#arrowpink)'}
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.3 + i * 0.28, ease: 'easeOut' }}
+          />
+        ))}
+        <defs>
         </defs>
         <AnimatePresence>
           {path && (

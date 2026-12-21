@@ -39,6 +39,16 @@ export function Background() {
   ]
   return (
     <div className="bg-scene" aria-hidden>
+      {!reduce && ['❓', '🕵️', '🃏', '💬', '🎯', '🤫', '❔', '👀'].map((g, i) => (
+        <motion.span
+          key={'g' + i}
+          className="glyph"
+          style={{ left: (8 + i * 11.5) + '%', fontSize: 22 + (i % 3) * 8 }}
+          initial={{ y: '110vh', rotate: 0 }}
+          animate={{ y: '-15vh', rotate: i % 2 ? 40 : -40 }}
+          transition={{ duration: 28 + i * 4, repeat: Infinity, delay: i * 3.2, ease: 'linear' }}
+        >{g}</motion.span>
+      ))}
       {blobs.map((b, i) => (
         <motion.div
           key={i}
@@ -208,4 +218,24 @@ export function tint(s = '') {
   let h = 0
   for (const ch of s) h = (h * 31 + ch.codePointAt(0)) >>> 0
   return TINTS[h % TINTS.length]
+}
+
+// عدّاد يتحرك من رقم لرقم
+export function CountUp({ to, from = 0, delay = 0.4, duration = 0.9 }) {
+  const [v, setV] = useState(from)
+  useEffect(() => {
+    let raf, start
+    const t0 = setTimeout(() => {
+      const step = (ts) => {
+        start = start || ts
+        const k = Math.min(1, (ts - start) / (duration * 1000))
+        const e = 1 - Math.pow(1 - k, 3)
+        setV(Math.round(from + (to - from) * e))
+        if (k < 1) raf = requestAnimationFrame(step)
+      }
+      raf = requestAnimationFrame(step)
+    }, delay * 1000)
+    return () => { clearTimeout(t0); cancelAnimationFrame(raf) }
+  }, [to, from]) // eslint-disable-line
+  return <>{v}</>
 }

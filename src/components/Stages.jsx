@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import { api, errText } from '../lib/api'
 import { sfx, buzz } from '../lib/sfx'
-import { Avatar, Mascot, Waiting, spring, softSpring, listV, itemV } from './Fun'
+import { Avatar, Mascot, Waiting, spring, softSpring, listV, itemV, CountUp } from './Fun'
+import { useMotionValue, useSpring, useTransform } from 'framer-motion'
 import { MODES } from './Rules'
 import { GameTable, TurnAlert } from './Table'
 
@@ -12,11 +13,36 @@ const byId = (players) => Object.fromEntries(players.map((p) => [p.id, p]))
 // ===================== بطاقة الكلمة =====================
 export function WordCard({ card, startFlipped = false, onFlip }) {
   const [flipped, setFlipped] = useState(startFlipped)
+  const [shake, setShake] = useState(0)
+  const ref = useRef(null)
   const imp = card?.role === 'imposter'
   const mod = card?.role === 'moderator'
-  const flip = () => { setFlipped((f) => !f); sfx.flip(); buzz(20); onFlip?.() }
+  // ميلان ثلاثي الأبعاد يلحق الإصبع
+  const mx = useMotionValue(0), my = useMotionValue(0)
+  const rx = useSpring(useTransform(my, [-1, 1], [10, -10]), { stiffness: 150, damping: 15 })
+  const ry = useSpring(useTransform(mx, [-1, 1], [-12, 12]), { stiffness: 150, damping: 15 })
+  const move = (e) => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return
+    mx.set(((e.clientX - r.left) / r.width) * 2 - 1); my.set(((e.clientY - r.top) / r.height) * 2 - 1)
+  }
+  const leave = () => { mx.set(0); my.set(0) }
+  const flip = () => {
+    const next = !flipped
+    setFlipped(next); sfx.flip(); buzz(next && imp ? [60, 40, 90] : 20); onFlip?.()
+    if (next) {
+      setTimeout(() => {
+        const r = ref.current?.getBoundingClientRect()
+        const origin = r ? { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight } : { y: 0.4 }
+        if (imp) { setShake((k) => k + 1); sfx.lose() } else sfx.win()
+        confetti({ particleCount: imp ? 30 : 60, spread: imp ? 50 : 90, startVelocity: 32, origin, scalar: 0.9, ticks: 120,
+          colors: imp ? ['#FF7AA8', '#E0457B', '#2B2540'] : ['#7C5CFF', '#FFB547', '#3CC48C', '#4CA8FF'], disableForReducedMotion: true })
+      }, 280)
+    }
+  }
   return (
-    <div className="flip-wrap">
+    <div className="flip-wrap" ref={ref} onPointerMove={move} onPointerLeave={leave}>
+      <motion.div style={{ rotateX: rx, rotateY: ry, width: '100%', height: '100%', transformStyle: 'preserve-3d' }}
+        animate={shake ? { x: [0, -14, 14, -10, 10, -5, 0] } : {}} key={shake} transition={{ duration: 0.5 }}>
       <motion.div className="flip" animate={{ rotateY: flipped ? 180 : 0 }} transition={{ type: 'spring', stiffness: 140, damping: 18 }} onClick={flip}>
         <div className="face front">
           <Mascot size={120} color="#FFB547" mood="sly" />
@@ -27,7 +53,7 @@ export function WordCard({ card, startFlipped = false, onFlip }) {
           {card?.category && <span className="pill">{card.emoji} {card.category}</span>}
           {imp ? (
             <>
-              <motion.div animate={flipped ? { rotate: [0, -8, 8, -4, 0] } : {}} transition={{ delay: 0.35, duration: 0.6 }} style={{ fontSize: 76 }}>🕵️</motion.div>
+              <motion.div animate={flipped ? { rotate: [0, -8, 8, -4, 0], scale: [0.6, 1.25, 1] } : {}} transition={{ delay: 0.35, duration: 0.6 }} style={{ fontSize: 76 }}>🕵️</motion.div>
               <div className="word" style={{ color: '#E0457B' }}>أنت برا السالفة!</div>
               <p className="hint">ما تعرف الكلمة… اسمع الأسئلة زين وجاريهم بدون ما تنكشف 😏{card.imposter_count > 1 ? ` (معك ${card.imposter_count - 1} برا ثاني)` : ''}</p>
             </>
@@ -46,6 +72,7 @@ export function WordCard({ card, startFlipped = false, onFlip }) {
           )}
           <span className="muted" style={{ fontSize: 13, fontWeight: 600 }}>اضغط مرة ثانية لإخفائها</span>
         </div>
+      </motion.div>
       </motion.div>
     </div>
   )
@@ -385,7 +412,7 @@ export function Scoreboard({ players, points = {} }) {
             <Avatar p={p} size="sm" />
             <span className="n">{p.name}</span>
             {points[p.id] ? <motion.span className="plus" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: 0.6 + i * 0.05 }}>+{points[p.id]}</motion.span> : null}
-            <span className="s">{p.score}</span>
+            <span className="s"><CountUp from={p.score - (points[p.id] || 0)} to={p.score} delay={0.7 + i * 0.05} /></span>
           </motion.div>
         ))}
       </motion.div>
@@ -455,8 +482,15 @@ export function Results({ room, players, me, token, toast }) {
         ) : (
           <motion.div key="res" className="stack" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>
             <div className={'banner ' + (out === 'crew_wins' ? 'win' : 'lose')}>
-              <motion.div style={{ display: 'flex', justifyContent: 'center', gap: 10 }} initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...spring, delay: 0.1 }}>
+              <motion.div style={{ display: 'flex', justifyContent: 'center', gap: 10, position: 'relative' }} initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ ...spring, delay: 0.1 }}>
                 {imps.map((p) => <Avatar key={p.id} p={p} size="lg" />)}
+                <motion.span
+                  className={'stamp ' + (out === 'crew_wins' ? 'caught' : 'escaped')}
+                  initial={{ scale: 3.2, rotate: -35, opacity: 0 }}
+                  animate={{ scale: 1, rotate: -12, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 18, delay: 0.55 }}
+                  onAnimationStart={() => setTimeout(() => buzz(50), 600)}
+                >{out === 'crew_wins' ? 'مكشوف!' : out === 'imposter_guessed' ? 'خمّنها!' : 'هرب!'}</motion.span>
               </motion.div>
               <h2 className="mt12">{imps.map((p) => p.name).join(' و ') || '—'}</h2>
               <p style={{ fontSize: 18, color: 'var(--ink)' }}>{title}</p>
@@ -464,12 +498,25 @@ export function Results({ room, players, me, token, toast }) {
             </div>
             <div className="card center">
               <p className="soft-text" style={{ fontWeight: 700 }}>الكلمة كانت</p>
-              <motion.div className="word mt8" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.25 }}>{r.word}</motion.div>
+              <motion.div className="word mt8" initial={{ scale: 0.6, opacity: 0, filter: 'blur(14px)' }} animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }} transition={{ duration: 0.7, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}>{r.word}</motion.div>
               <span className="pill soft mt12">{r.emoji} {r.category}</span>
               {r.guess && <p className="hint mt12">التخمين: <b>{r.guess}</b> {out === 'imposter_guessed' ? '✅' : '❌'}</p>}
               {r.accused && !r.caught && <p className="hint mt8">صوّتوا على {map[r.accused]?.name} وهو بريء 😇</p>}
             </div>
-            <VoteBreakdown room={room} players={players} />
+            {(r.votes || []).length > 0 && (
+              <div className="card" style={{ paddingBottom: 6 }}>
+                <div className="card-title">🕸️ مين صوّت على مين <small>الأخضر صاب 🎯</small></div>
+                <GameTable
+                  players={seated}
+                  me={me}
+                  selected={(r.imposters || [])[0]}
+                  selTag="🕵️"
+                  arrows={(r.votes || []).map((v) => ({ from: v.v, to: v.t, good: (r.imposters || []).includes(v.t) }))}
+                  marks={Object.fromEntries(Object.entries(r.tally || {}).map(([id, c]) => [id, '×' + c]))}
+                  center={<b style={{ fontSize: 15 }}>{(r.votes || []).length} أصوات</b>}
+                />
+              </div>
+            )}
             <Scoreboard players={players} points={r.points} />
             {me.is_host ? (
               <button className="btn soft sm" disabled={busy} onClick={() => call(() => api.resetScores(token))}>🧹 تصفير النقاط</button>

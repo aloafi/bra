@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import QRCode from 'qrcode'
+import confetti from 'canvas-confetti'
 import { api, errText } from '../lib/api'
 import { sfx } from '../lib/sfx'
 import { Avatar, Stepper, Toggle, itemV, listV, spring, Mascot, Sheet } from './Fun'
@@ -77,6 +78,14 @@ export default function Lobby({ room, players, me, token, toast }) {
   const [showCats, setShowCats] = useState(false)
   const [manage, setManage] = useState(null)
   const debounce = useRef(null)
+  const prevCount = useRef(players.length)
+  useEffect(() => {
+    if (players.length > prevCount.current) {
+      sfx.join()
+      confetti({ particleCount: 40, spread: 70, startVelocity: 28, origin: { y: 0.55 }, scalar: 0.8, ticks: 110, colors: ['#7C5CFF', '#FFB547', '#FF7AA8', '#3CC48C'], disableForReducedMotion: true })
+    }
+    prevCount.current = players.length
+  }, [players.length])
 
   useEffect(() => { setLocal(room.settings || {}) }, [room.settings])
 
