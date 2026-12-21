@@ -68,7 +68,7 @@ export function Reveal({ room, players, me, card, token, toast }) {
       {card ? <WordCard card={card} onFlip={() => setSeen(true)} /> : <Waiting text="نجهّز بطاقتك…" />}
       {me.in_round && (
         me.ready
-          ? <p className="center soft-text" style={{ fontWeight: 700 }}>✅ جاهز — بانتظار الباقين ({readyN}/{active.length})</p>
+          ? <p className="center soft-text" style={{ fontWeight: 700 }}>{readyN >= active.length ? '✅ الكل جاهز! ' + (me.is_host ? 'ابدأ الأسئلة 🎤' : 'بانتظار المقدّم…') : `✅ جاهز — بانتظار الباقين (${readyN}/${active.length})`}</p>
           : <button className="btn primary block" disabled={!seen} onClick={ready}>{seen ? 'شفت كلمتي 👍' : 'اقلب البطاقة أول'}</button>
       )}
       <div className="card tight">
@@ -147,7 +147,7 @@ export function Questions({ room, players, me, token, toast, openCard }) {
       <div className="card">
         <AnimatePresence mode="wait">
           {asker ? (
-            <motion.div key={`${t.asker}-${t.target}-${n}`} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={softSpring}>
+            <motion.div key={`${t.asker}-${t.target}-${n}`} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.15 } }} transition={softSpring}>
               <div className="duel">
                 <div className="side">
                   <motion.div initial={{ x: 40, rotate: 10 }} animate={{ x: 0, rotate: 0 }} transition={spring}><Avatar p={asker} size="lg" /></motion.div>
@@ -181,8 +181,8 @@ export function Questions({ room, players, me, token, toast, openCard }) {
         {secs > 0 && target && <div className="mt12"><TurnTimer key={t.started_at} seconds={secs} startedAt={t.started_at} /></div>}
 
         <div className="mt16">
-          <div className="progress"><i style={{ width: `${Math.min(100, ((n - 1) / max) * 100)}%` }} /></div>
-          <p className="hint center mt8">سؤال {Math.min(n, max)} من {max} {lapDone && '— خلصت اللفّة، وقت التصويت؟ 🗳️'}</p>
+          <div className="progress"><i style={{ width: `${Math.max(0, Math.min(100, ((n - 1) / max) * 100))}%` }} /></div>
+          <p className="hint center mt8">سؤال {Math.max(1, Math.min(n, max))} من {max} {lapDone && '— خلصت اللفّة، وقت التصويت؟ 🗳️'}</p>
         </div>
       </div>
 
@@ -432,11 +432,11 @@ export function Results({ room, players, me, token, toast }) {
     <>
       <AnimatePresence mode="wait">
         {stage === 0 ? (
-          <motion.div key="drum" className="card center stack" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.9 }}>
+          <motion.div key="drum" className="card center stack" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.18 } }}>
             <motion.div animate={{ scale: [1, 1.12, 1], rotate: [0, -4, 4, 0] }} transition={{ duration: 0.5, repeat: Infinity }}>
               <Mascot size={130} mood="shock" />
             </motion.div>
-            <b style={{ fontSize: 22 }}>والي برا السالفة هو…</b>
+            <b style={{ fontSize: 22 }}>واللي برا السالفة هو…</b>
           </motion.div>
         ) : (
           <motion.div key="res" className="stack" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={softSpring}>

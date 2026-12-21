@@ -384,7 +384,7 @@ begin
   end if;
 
   update bra_rooms set turn = jsonb_build_object(
-    'n', v_q + 1, 'max', v_max, 'asker', v_asker, 'target', v_target,
+    'n', case when m = 'host' then v_q else v_q + 1 end, 'max', v_max, 'asker', v_asker, 'target', v_target,
     'started_at', extract(epoch from now()) * 1000,
     'history', coalesce(v_prev->'history', '[]'::jsonb) ||
       case when v_prev->>'asker' is not null and v_prev->>'target' is not null
