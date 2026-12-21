@@ -290,15 +290,15 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 }
 
 /* ===== طاولة اللعب ===== */
-.table-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1.02; max-width: 470px; margin: 4px auto 0; }
+.table-wrap { position: relative; width: 100%; aspect-ratio: 1; max-width: 440px; margin: 6px auto 22px; }
 .table-felt {
-  position: absolute; inset: 15% 13%; border-radius: 50%;
+  position: absolute; inset: 17%; border-radius: 50%;
   background: radial-gradient(circle at 50% 38%, #8FDDB8, #3CC48C 70%);
   border: var(--b); box-shadow: 0 7px 0 var(--line), inset 0 0 0 10px rgba(255,255,255,.22);
 }
 .table-felt::after { content: ""; position: absolute; inset: 9%; border-radius: 50%; border: 2.5px dashed rgba(255,255,255,.55); }
 .table-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
-.table-center { position: absolute; inset: 27% 24%; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.18); pointer-events: none; }
+.table-center { position: absolute; inset: 28%; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.18); pointer-events: none; }
 .table-center > * { pointer-events: auto; }
 .table-center b { font-size: 17px; font-weight: 900; line-height: 1.35; }
 .table-center small { font-size: 12.5px; font-weight: 700; opacity: .95; }
@@ -361,3 +361,6 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 .status-hero span { display: block; font-size: 13.5px; color: var(--ink-soft); font-weight: 600; margin-top: 1px; }
 .status-hero.mine { background: var(--purple-soft); }
 .status-hero.hot { background: var(--pink-soft); }
+
+.flow { stroke-dasharray: 3.2 2.4; animation: flow 0.9s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -5.6; } }

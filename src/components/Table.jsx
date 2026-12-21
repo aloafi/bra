@@ -8,7 +8,7 @@ function seat(i, n, meIndex) {
   // نخلي «أنت» دائماً تحت في المنتصف
   const k = (i - meIndex + n) % n
   const a = Math.PI / 2 + (2 * Math.PI * k) / n
-  return { x: 50 + 41 * Math.cos(a), y: 50 + 39 * Math.sin(a) }
+  return { x: 50 + 37 * Math.cos(a), y: 50 + 37 * Math.sin(a) }
 }
 
 // طاولة اللعب: اللاعبين جالسين حولها، وسهم متحرك بين السائل والمسؤول
@@ -26,16 +26,16 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
     const mx = (a.x + t.x) / 2, my = (a.y + t.y) / 2
     const cx = mx + (50 - mx) * 0.55, cy = my + (50 - my) * 0.55
     const shrink = (p, q, d) => { const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy) || 1; return { x: p.x + (dx / L) * d, y: p.y + (dy / L) * d } }
-    const s = shrink(a, { x: cx, y: cy }, 8), e = shrink(t, { x: cx, y: cy }, 9)
+    const s = shrink(a, { x: cx, y: cy }, 9), e = shrink(t, { x: cx, y: cy }, 11)
     path = `M ${s.x} ${s.y} Q ${cx} ${cy} ${e.x} ${e.y}`
   }
 
   return (
     <div className="table-wrap">
       <div className="table-felt" />
-      <svg className="table-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <svg className="table-svg" viewBox="0 0 100 100">
         <defs>
-          <marker id="arrowhead" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <marker id="arrowhead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
             <path d="M0 0 L10 5 L0 10 z" fill="#7C5CFF" stroke="#2B2540" strokeWidth="1.2" />
           </marker>
         </defs>
@@ -44,16 +44,17 @@ export function GameTable({ players, me, asker, target, selectable, selected, on
             <motion.path
               key={path}
               d={path}
+              className="flow"
               fill="none"
               stroke="#7C5CFF"
+              strokeWidth="1.3"
               strokeLinecap="round"
               markerEnd="url(#arrowhead)"
-              vectorEffect="non-scaling-stroke"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              style={{ strokeWidth: 4 }}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              style={{ transformOrigin: '50% 50%' }}
             />
           )}
         </AnimatePresence>
