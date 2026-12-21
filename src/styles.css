@@ -395,7 +395,7 @@ textarea.input { resize: vertical; min-height: 96px; font-size: 16px; line-heigh
 .fly { position: absolute; z-index: 8; font-size: 40px; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 4px 0 rgba(43,37,64,.25)); }
 
 .glyph { position: absolute; top: 0; opacity: .13; filter: grayscale(.2); }
-.stamp { position: absolute; bottom: -10px; left: 50%; margin-left: -62px; width: 124px; text-align: center; font-size: 24px; font-weight: 900; border: 4px solid; border-radius: 12px; padding: 0 8px; background: rgba(255,255,255,.9); letter-spacing: .5px; }
+.stamp { position: absolute; bottom: -22px; left: 50%; margin-left: -62px; width: 124px; text-align: center; font-size: 24px; font-weight: 900; border: 4px solid; border-radius: 12px; padding: 0 8px; background: rgba(255,255,255,.9); letter-spacing: .5px; }
 .stamp.caught { color: #E0457B; border-color: #E0457B; }
 .stamp.escaped { color: #2FA673; border-color: #2FA673; }
 .face.front { overflow: hidden; }

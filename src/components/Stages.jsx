@@ -512,7 +512,7 @@ export function Results({ room, players, me, token, toast }) {
                   selected={(r.imposters || [])[0]}
                   selTag="🕵️"
                   arrows={(r.votes || []).map((v) => ({ from: v.v, to: v.t, good: (r.imposters || []).includes(v.t) }))}
-                  marks={Object.fromEntries(Object.entries(r.tally || {}).map(([id, c]) => [id, '×' + c]))}
+                  marks={Object.fromEntries(Object.entries(r.tally || {}).map(([id, c]) => [id, String(c)]))}
                   center={<b style={{ fontSize: 15 }}>{(r.votes || []).length} أصوات</b>}
                 />
               </div>
