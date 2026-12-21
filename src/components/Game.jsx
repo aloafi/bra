@@ -24,7 +24,7 @@ export default function Game({ session, onExit, toast }) {
   const status = room?.status
   useEffect(() => {
     if (!status) return
-    if (prevStatus.current && prevStatus.current !== status) setSplash(status)
+    if (prevStatus.current && prevStatus.current !== status) { setSplash(status); window.scrollTo({ top: 0, behavior: 'smooth' }) }
     prevStatus.current = status
   }, [status])
 

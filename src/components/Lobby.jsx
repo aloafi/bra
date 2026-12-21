@@ -145,7 +145,7 @@ export default function Lobby({ room, players, me, token, toast }) {
       <Sheet open={!!manage} onClose={() => setManage(null)}>
         {manage && (
           <div className="stack center">
-            <Avatar p={manage} size="lg" />
+            <div style={{ display: 'flex', justifyContent: 'center' }}><Avatar p={manage} size="lg" /></div>
             <h3 style={{ margin: 0 }}>{manage.name}</h3>
             <button className="btn soft block" onClick={() => { makeHost(manage); setManage(null) }}>👑 اجعله المقدّم</button>
             <button className="btn red block" onClick={() => { kick(manage); setManage(null) }}>🚪 إخراج من الجلسة</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 
 export const spring = { type: 'spring', stiffness: 320, damping: 26 }
@@ -149,7 +150,7 @@ export function Stepper({ value, min, max, onChange, disabled }) {
 }
 
 export function Sheet({ open, onClose, children }) {
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
@@ -165,7 +166,8 @@ export function Sheet({ open, onClose, children }) {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }
 

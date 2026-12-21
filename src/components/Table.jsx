@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { tint, spring } from './Fun'
 import { sfx, buzz } from '../lib/sfx'
@@ -108,7 +109,7 @@ export function TurnAlert({ show, title, sub, emoji = '🎤', color = '#7C5CFF',
     const t = setTimeout(() => onDone?.(), 2000)
     return () => clearTimeout(t)
   }, [show]) // eslint-disable-line
-  return (
+  return createPortal(
     <AnimatePresence>
       {show && (
         <motion.div className="turn-alert" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onDone}>
@@ -126,7 +127,8 @@ export function TurnAlert({ show, title, sub, emoji = '🎤', color = '#7C5CFF',
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }
 
