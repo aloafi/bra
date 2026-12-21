@@ -103,10 +103,10 @@ export function Reveal({ room, players, me, card, token, toast, patchMe }) {
           ? <p className="center soft-text" style={{ fontWeight: 700 }}>{readyN >= active.length ? '✅ الكل جاهز! ' + (me.is_host ? 'ابدأ الأسئلة 🎤' : 'بانتظار المقدّم…') : `✅ جاهز — بانتظار الباقين (${readyN}/${active.length})`}</p>
           : <button className="btn primary block" disabled={!seen} onClick={ready}>{seen ? 'شفت كلمتي 👍' : 'اقلب البطاقة أول'}</button>
       )}
-      <div className="card tight">
+      {!me.is_host && <div className="card tight">
         <div className="progress"><i style={{ width: `${(readyN / Math.max(1, active.length)) * 100}%` }} /></div>
         <p className="hint center mt8">{readyN} من {active.length} شافوا كلماتهم</p>
-      </div>
+      </div>}
     </>
   )
 }
